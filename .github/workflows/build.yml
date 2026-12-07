@@ -1,0 +1,16 @@
+name: Build MOSH STUDIO EXE
+on: [push]
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy pillow imageio-ffmpeg windnd pyinstaller
+      - run: pyinstaller --onefile --windowed --collect-all imageio_ffmpeg --collect-all windnd --name "MOSH_STUDIO" mosh_app.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MOSH_STUDIO_Windows
+          path: dist/MOSH_STUDIO.exe
