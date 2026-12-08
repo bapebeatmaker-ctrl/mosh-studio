@@ -2,10 +2,11 @@ import math
 import tkinter as tk
 
 class HybridGlitchKnob(tk.Canvas):
-    def __init__(self, parent, title, on_update):
+    def __init__(self, parent, title, on_update, color="red"):
         super().__init__(parent, width=88, height=74, bg="#141418", highlightthickness=0, cursor="hand2")
         self.title = title
         self.on_update = on_update
+        self.color = color
         self.active = False
         self.value = 0.55
         self.start_x = 0
@@ -50,13 +51,16 @@ class HybridGlitchKnob(tk.Canvas):
     def redraw(self):
         self.delete("all")
         cx, cy, r = 44, 26, 19
-        arc_col = "#ff2a2a" if self.active else "#27272e"
-        fill_col = "#2a1215" if self.active else "#1c1c22"
-        rim_col = "#ff4d4d" if self.active else "#3f3f46"
-        txt_col = "#ffffff" if self.active else "#71717a"
+        if self.color == "blue":
+            arc_col, fill_col, rim_col, glow_col = "#00b4ff", "#0f1e36", "#38bdf8", "#0c4a6e"
+        else:
+            arc_col, fill_col, rim_col, glow_col = "#ff2a2a", "#2a1215", "#ff4d4d", "#661111"
 
-        if self.active:
-            self.create_oval(cx - r - 5, cy - r - 5, cx + r + 5, cy + r + 5, outline="#661111", width=2)
+        if not self.active:
+            arc_col, fill_col, rim_col, txt_col = "#27272e", "#1c1c22", "#3f3f46", "#71717a"
+        else:
+            txt_col = "#ffffff"
+            self.create_oval(cx - r - 5, cy - r - 5, cx + r + 5, cy + r + 5, outline=glow_col, width=2)
 
         self.create_arc(cx - r - 3, cy - r - 3, cx + r + 3, cy + r + 3, start=225, extent=-270, style=tk.ARC, outline="#27272e", width=3)
         if self.active and self.value > 0.01:
@@ -65,9 +69,9 @@ class HybridGlitchKnob(tk.Canvas):
         self.create_oval(cx - r, cy - r, cx + r, cy + r, fill=fill_col, outline=rim_col, width=2)
         ang = math.radians(225 - 270 * self.value)
         px, py = cx + math.cos(ang) * (r - 3), cy - math.sin(ang) * (r - 3)
-        self.create_line(cx, cy, px, py, fill="#ff4d4d" if self.active else "#52525b", width=3, capstyle=tk.ROUND)
+        self.create_line(cx, cy, px, py, fill=rim_col if self.active else "#52525b", width=3, capstyle=tk.ROUND)
 
         pct = f" {int(self.value * 100)}%" if self.active else ""
         self.create_text(cx, 55, text=self.title, font=("Arial", 7, "bold"), fill=txt_col)
         if pct:
-            self.create_text(cx, 66, text=pct, font=("Arial", 7, "bold"), fill="#ff4d4d")
+            self.create_text(cx, 66, text=pct, font=("Arial", 7, "bold"), fill=rim_col)
