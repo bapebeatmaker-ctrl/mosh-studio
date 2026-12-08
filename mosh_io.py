@@ -13,7 +13,7 @@ def extract_preview_frames(path):
                    creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
     return [Image.open(os.path.join(tmp_dir, f)).convert("RGBA") for f in sorted(os.listdir(tmp_dir))]
 
-def render_video_export(orig_path, out_path, is_video, base_img, dur_sec, weights):
+def render_video_export(orig_path, out_path, is_video, base_img, dur_sec, weights, move_weights):
     ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
     tmp_dir = tempfile.mkdtemp()
     prev = None
@@ -25,11 +25,11 @@ def render_video_export(orig_path, out_path, is_video, base_img, dur_sec, weight
                        creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
         for idx, fn in enumerate(sorted(os.listdir(in_dir))):
             im = Image.open(os.path.join(in_dir, fn)).convert("RGBA")
-            out_im, prev = apply_glitch_stack(im, weights, idx, prev)
+            out_im, prev = apply_glitch_stack(im, weights, idx, prev, move_weights)
             out_im.save(os.path.join(tmp_dir, f"out_{idx:05d}.png"))
     else:
         for idx in range(int(dur_sec) * 24):
-            out_im, prev = apply_glitch_stack(base_img, weights, idx, prev)
+            out_im, prev = apply_glitch_stack(base_img, weights, idx, prev, move_weights)
             out_im.save(os.path.join(tmp_dir, f"out_{idx:05d}.png"))
 
     if out_path.lower().endswith(".mov"):
