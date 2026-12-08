@@ -3,7 +3,7 @@ import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox
 from PIL import Image, ImageTk
-from glitch_fx import FX_NAMES, apply_glitch_stack
+from glitch_fx import FX_NAMES, MOVE_NAMES, apply_glitch_stack
 from mosh_knobs import HybridGlitchKnob
 from mosh_io import extract_preview_frames, render_video_export
 
@@ -17,42 +17,51 @@ VIDEO_EXTS = (".mp4", ".mov", ".mkv", ".avi", ".webm")
 class MoshStudioApp:
     def __init__(self, root):
         self.root = root
-        self.root.title("MOSH STUDIO — Glitch & Datamosh Synthesizer")
-        self.root.geometry("920x660")
+        self.root.title("MOSH STUDIO — Glitch & Kinetic Destruction Synthesizer")
+        self.root.geometry("920x720")
         self.root.configure(bg="#0f0f12")
         self.root.resizable(False, False)
         self.orig_path, self.is_video, self.base_img = None, False, None
-        self.video_frames, self.knobs, self.dur_mode = [], [], "3"
+        self.video_frames, self.knobs, self.move_knobs, self.dur_mode = [], [], [], "3"
         self.playing, self.frame_idx, self.prev_rgb = False, 0, None
         self._build_ui()
 
     def _build_ui(self):
         left_col = tk.Frame(self.root, bg="#141418", width=110)
-        left_col.place(x=16, y=16, width=110, height=628)
+        left_col.place(x=16, y=16, width=110, height=688)
         for i in range(7):
-            k = HybridGlitchKnob(left_col, FX_NAMES[i], self._on_knob_change)
-            k.place(x=11, y=6 + i * 76)
+            k = HybridGlitchKnob(left_col, FX_NAMES[i], self._on_knob_change, color="red")
+            k.place(x=11, y=12 + i * 82)
             self.knobs.append(k)
         tk.Button(left_col, text="⚡ RANDOM", bg="#dc2626", fg="white", activebackground="#b91c1c",
-                  font=("Arial", 8, "bold"), relief="flat", cursor="hand2", command=self.randomize_fx).place(x=11, y=548, width=88, height=46)
+                  font=("Arial", 8, "bold"), relief="flat", cursor="hand2", command=self.randomize_fx).place(x=11, y=602, width=88, height=48)
 
         right_col = tk.Frame(self.root, bg="#141418", width=110)
-        right_col.place(x=794, y=16, width=110, height=628)
+        right_col.place(x=794, y=16, width=110, height=688)
         for i in range(7, 15):
-            k = HybridGlitchKnob(right_col, FX_NAMES[i], self._on_knob_change)
-            k.place(x=11, y=6 + (i - 7) * 76)
+            k = HybridGlitchKnob(right_col, FX_NAMES[i], self._on_knob_change, color="red")
+            k.place(x=11, y=12 + (i - 7) * 82)
             self.knobs.append(k)
 
+        top_bar = tk.Frame(self.root, bg="#141418")
+        top_bar.place(x=140, y=16, width=640, height=84)
+        for i, m_name in enumerate(MOVE_NAMES):
+            mk = HybridGlitchKnob(top_bar, m_name, self._on_knob_change, color="blue")
+            mk.place(x=10 + i * 102, y=5)
+            self.move_knobs.append(mk)
+        tk.Button(top_bar, text="⚡ RND\nMOVE", bg="#0284c7", fg="white", activebackground="#0369a1",
+                  font=("Arial", 8, "bold"), relief="flat", cursor="hand2", command=self.randomize_move).place(x=526, y=16, width=102, height=50)
+
         mon_frame = tk.Frame(self.root, bg="#18181d", highlightbackground="#2e2e36", highlightthickness=2)
-        mon_frame.place(x=140, y=16, width=640, height=520)
+        mon_frame.place(x=140, y=110, width=640, height=486)
         self.canvas = tk.Canvas(mon_frame, bg="#09090b", highlightthickness=0, cursor="hand2")
-        self.canvas.place(x=6, y=6, width=624, height=504)
+        self.canvas.place(x=6, y=6, width=624, height=470)
         self.canvas.bind("<Button-1>", lambda e: self.load_file())
-        self.canvas.create_text(312, 240, text="ПЕРЕТАЩИ СЮДА КАРТИНКУ ИЛИ ВИДЕО", fill="#71717a", font=("Arial", 13, "bold"))
-        self.canvas.create_text(312, 268, text="(или кликни по экрану для выбора файла)", fill="#52525b", font=("Arial", 10))
+        self.canvas.create_text(312, 222, text="ПЕРЕТАЩИ СЮДА КАРТИНКУ ИЛИ ВИДЕО", fill="#71717a", font=("Arial", 13, "bold"))
+        self.canvas.create_text(312, 250, text="(или кликни по экрану для выбора файла)", fill="#52525b", font=("Arial", 10))
 
         bot = tk.Frame(self.root, bg="#141418")
-        bot.place(x=140, y=548, width=640, height=96)
+        bot.place(x=140, y=608, width=640, height=96)
         self.dur_btns = {}
         for idx, (val, lbl) in enumerate([("0", "PNG / ФОТО"), ("3", "3 СЕК"), ("5", "5 СЕК"), ("10", "10 СЕК"), ("15", "15 СЕК")]):
             b = tk.Button(bot, text=lbl, font=("Arial", 8, "bold"), relief="flat", cursor="hand2", command=lambda v=val: self.set_dur(v))
@@ -61,7 +70,7 @@ class MoshStudioApp:
 
         self.play_btn = tk.Button(bot, text="▶ PLAY / ANIMATE", bg="#27272e", fg="white", font=("Arial", 9, "bold"), relief="flat", cursor="hand2", command=self.toggle_play)
         self.play_btn.place(x=12, y=52, width=190, height=34)
-        tk.Button(bot, text="СБРОС", bg="#27272e", fg="#a1a1aa", font=("Arial", 9, "bold"), relief="flat", cursor="hand2", command=self.reset_fx).place(x=212, y=52, width=110, height=34)
+        tk.Button(bot, text="СБРОС ВСЁ", bg="#27272e", fg="#a1a1aa", font=("Arial", 9, "bold"), relief="flat", cursor="hand2", command=self.reset_fx).place(x=212, y=52, width=110, height=34)
         self.save_btn = tk.Button(bot, text="СОХРАНИТЬ РЕЗУЛЬТАТ", bg="#10b981", fg="white", font=("Arial", 10, "bold"), relief="flat", cursor="hand2", command=self.save_result)
         self.save_btn.place(x=332, y=52, width=296, height=34)
 
@@ -77,11 +86,17 @@ class MoshStudioApp:
     def randomize_fx(self):
         chosen = random.sample(range(15), random.randint(2, 5))
         for i, k in enumerate(self.knobs):
-            k.set_state(i in chosen, random.uniform(0.25, 0.95) if i in chosen else k.value)
+            k.set_state(i in chosen, random.uniform(0.3, 0.95) if i in chosen else k.value)
+        self._on_knob_change()
+
+    def randomize_move(self):
+        chosen = random.sample(range(5), random.randint(1, 3))
+        for i, mk in enumerate(self.move_knobs):
+            mk.set_state(i in chosen, random.uniform(0.3, 0.9) if i in chosen else mk.value)
         self._on_knob_change()
 
     def reset_fx(self):
-        for k in self.knobs:
+        for k in self.knobs + self.move_knobs:
             k.set_state(False, 0.5)
         self._on_knob_change()
 
@@ -114,12 +129,14 @@ class MoshStudioApp:
         if self.base_img is None:
             return
         src = self.video_frames[self.frame_idx % len(self.video_frames)] if (self.is_video and self.video_frames) else self.base_img
-        res_img, self.prev_rgb = apply_glitch_stack(src, [k.get_weight() for k in self.knobs], self.frame_idx, self.prev_rgb)
+        w_fx = [k.get_weight() for k in self.knobs]
+        w_mv = [mk.get_weight() for mk in self.move_knobs]
+        res_img, self.prev_rgb = apply_glitch_stack(src, w_fx, self.frame_idx, self.prev_rgb, w_mv)
         disp = res_img.copy()
-        disp.thumbnail((616, 496), Image.Resampling.BILINEAR)
+        disp.thumbnail((616, 462), Image.Resampling.BILINEAR)
         self.tk_img = ImageTk.PhotoImage(disp)
         self.canvas.delete("all")
-        self.canvas.create_image(312, 252, image=self.tk_img, anchor="center")
+        self.canvas.create_image(312, 235, image=self.tk_img, anchor="center")
 
     def toggle_play(self):
         if self.base_img is None:
@@ -147,25 +164,26 @@ class MoshStudioApp:
             return
         self.playing = False
         self.play_btn.configure(text="▶ PLAY / ANIMATE")
-        weights = [k.get_weight() for k in self.knobs]
+        w_fx = [k.get_weight() for k in self.knobs]
+        w_mv = [mk.get_weight() for mk in self.move_knobs]
         if self.dur_mode == "0" and not self.is_video:
             p = filedialog.asksaveasfilename(defaultextension=".png", filetypes=[("PNG с прозрачностью", "*.png")])
             if p:
-                out_img, _ = apply_glitch_stack(self.base_img, weights, self.frame_idx, None)
+                out_img, _ = apply_glitch_stack(self.base_img, w_fx, self.frame_idx, None, w_mv)
                 out_img.save(p, "PNG")
                 messagebox.showinfo("Готово", "Чистый PNG без водяных знаков сохранён!")
             return
         p = filedialog.asksaveasfilename(defaultextension=".mp4", filetypes=[("MP4 Видео", "*.mp4"), ("MOV с прозрачностью", "*.mov")])
         if p:
             self.save_btn.configure(state="disabled", text="РЕНДЕР ВИДЕО...")
-            threading.Thread(target=self._save_w, args=(p, weights), daemon=True).start()
+            threading.Thread(target=self._save_w, args=(p, w_fx, w_mv), daemon=True).start()
 
-    def _save_w(self, p, weights):
-        render_video_export(self.orig_path, p, self.is_video, self.base_img, self.dur_mode, weights)
+    def _save_w(self, p, w_fx, w_mv):
+        render_video_export(self.orig_path, p, self.is_video, self.base_img, self.dur_mode, w_fx, w_mv)
         self.root.after(0, lambda: self.save_btn.configure(state="normal", text="СОХРАНИТЬ РЕЗУЛЬТАТ"))
         self.root.after(0, lambda: messagebox.showinfo("Готово", "Видео успешно сохранено без водяных знаков!"))
 
 if __name__ == "__main__":
     root = tk.Tk()
     app = MoshStudioApp(root)
-    root.mainloop()  
+    root.mainloop()
